@@ -83,6 +83,8 @@ header p{max-width:64ch}
 #layers label{display:grid;grid-template-columns:18px 20px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:32px;cursor:pointer}
 #layers input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 #layers b{font-variant-numeric:tabular-nums}
+#layers .off{cursor:default}
+#layers .off b{font-weight:400;color:var(--mute)}
 .g{display:block;width:18px;height:28px;overflow:visible}
 .sw{width:20px;height:16px;border-radius:3px;background:var(--p2);border:1px solid var(--line)}
 #scale{display:flex;gap:2px;margin:4px 0 2px 58px;padding:0;list-style:none}
@@ -201,7 +203,7 @@ footer{border-top:1px solid var(--rule);padding:26px var(--g) 40px;display:flex;
 
 <header>
  <h1>ACE and METAL training in Wisconsin</h1>
- <p><a href="https://www.americascuttingedge.org/">ACE</a> (America’s Cutting Edge) teaches CNC machining. <a href="https://www.metalforamerica.org/">METAL</a> (Metallurgical Engineering Trades Apprenticeship &amp; Learning) teaches metal casting and forging. Select a pin or a county for details, or go to the list of <a href="#sites">training sites</a>.</p>
+ <p><a href="https://www.americascuttingedge.org/">ACE</a> (America’s Cutting Edge) teaches CNC machining. <a href="https://www.metalforamerica.org/">METAL</a> (Metallurgical Engineering Trades Apprenticeship &amp; Learning) teaches metal casting and forging. Select a pin or a county for details, or go to the lists of <a href="#sites">training sites</a> and <a href="#counties">participants by county</a>.</p>
 </header>
 
 <main>
@@ -255,7 +257,7 @@ footer{border-top:1px solid var(--rule);padding:26px var(--g) 40px;display:flex;
  </table>
 </section>
 
-<section id="counties" class="band" hidden>
+<section id="counties" class="band">
  <h2>Participants by county</h2>
  <p class="sample" hidden>Example numbers, not real counts</p>
  <p id="sum"></p>
@@ -774,17 +776,17 @@ const reach = v => /@/.test(v) ? h('a', {href: 'mailto:' + v}, v) : h('a', {href
 const tag = (p, st) => h('span', {class: 'tag'}, glyph(p, st), words(p, st));
 const where = x => h('address', {}, x.places.map(([t, name, a]) => h('div', {}, t && h('b', {}, t + ': '), name && name + ', ', h('a', {href: maps(a), title: 'Open in Google Maps'}, a))));
 const links = x => h('div', {class: 'links'}, x.links.map(([t, u]) => h('a', {href: u}, t)), (x.contacts || []).map(([who, how]) => h('span', {}, who + ': ', reach(how))));
-const people = c => { const n = counts()[c] || 0; return n ? plural(n, 'participant') : 'no participants yet'; };
-const any = () => Object.values(counts()).some(Boolean);
+const any = () => Object.values(counts()).some(Boolean);   // false until participant numbers are entered
+const people = c => { const n = counts()[c] || 0; return !any() ? 'no participant count yet' : n ? plural(n, 'participant') : 'no participants yet'; };
 function card() {
   const box = $('card');
   if (sel.type === 'site') {
     const x = site(sel.id);
     box.replaceChildren(h('h2', {}, x.name), h('div', {class: 'tags'}, offered(x).map(p => tag(p.id, x[p.id]))), ...(x.about ? [h('p', {}, x.about)] : []), where(x), links(x),
-      h('p', {}, h('button', {class: 'as-link', onclick: () => select('county', x.county)}, `${x.county} County`), any() ? `: ${people(x.county)}` : ''));
+      h('p', {}, h('button', {class: 'as-link', onclick: () => select('county', x.county)}, `${x.county} County`), `: ${people(x.county)}`));
   } else {
     const n = counts()[sel.id] || 0, here = DATA.sites.filter(x => x.county === sel.id && offered(x).length);
-    box.replaceChildren(h('h2', {}, `${sel.id} County`), ...(any() ? [h('p', {}, h('span', {class: 'big'}, fmt(n)), ` participant${n === 1 ? '' : 's'}`)] : []),
+    box.replaceChildren(h('h2', {}, `${sel.id} County`), any() ? h('p', {}, h('span', {class: 'big'}, fmt(n)), ` participant${n === 1 ? '' : 's'}`) : h('p', {}, 'No participant count yet.'),
       ...(here.length ? here.map(x => h('div', {}, h('button', {class: 'as-link', onclick: () => select('site', x.id)}, h('b', {}, x.name)), h('div', {class: 'tags'}, offered(x).map(p => tag(p.id, x[p.id]))))) : [h('p', {class: 'mute'}, 'No training site in this county.')]));
   }
 }
@@ -807,13 +809,13 @@ const day = v => { const [y, m, d] = v.split('-').map(Number); return new Date(y
 function showCounts() {
   const cnt = counts(), list = names.filter(n => cnt[n] > 0).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)), total = list.reduce((t, n) => t + cnt[n], 0), max = list.length ? cnt[list[0]] : 0, b = steps(max);
   for (const c of counties) c.path.setAttribute('class', layers.people ? `c b${shade(cnt[c.n] || 0, b)}` : 'c');
-  document.querySelector('.people').hidden = $('scale').hidden = $('counties').hidden = !list.length;
-  document.querySelector('.people b').textContent = list.length;
+  const row = document.querySelector('.people'); row.classList.toggle('off', !list.length); row.querySelector('b').textContent = list.length || 'no counts yet';
+  $('l-people').disabled = $('scale').hidden = !list.length;
   $('scale').replaceChildren(...b.map((v, i) => h('li', {style: `--s:var(--p${i + 1})`}, i === b.length - 1 ? (max > v ? v + '+' : v) : b[i + 1] - 1 > v ? `${v}–${b[i + 1] - 1}` : v)));
   for (const e of document.querySelectorAll('.sample')) e.hidden = !example;
-  $('sum').textContent = `${plural(total, 'participant')} from ${list.length} of ${names.length} counties.` + (!example && DATA.asOf ? ` Numbers as of ${day(DATA.asOf)}.` : '');
+  $('sum').textContent = !list.length ? 'No participant counts have been added yet.' : `${plural(total, 'participant')} from ${list.length} of ${names.length} counties.` + (!example && DATA.asOf ? ` Numbers as of ${day(DATA.asOf)}.` : '');
   $('bars').replaceChildren(...list.map(n => h('li', {}, h('span', {}, n), h('i', {style: `width:${Math.max(2, cnt[n] / max * 100)}%`}), h('b', {}, fmt(cnt[n])))));
-  const none = names.filter(n => !(cnt[n] > 0)); $('none').textContent = none.length ? `No participants yet: ${none.join(', ')}.` : '';
+  const none = names.filter(n => !(cnt[n] > 0)); $('none').textContent = list.length && none.length ? `No participants yet: ${none.join(', ')}.` : '';
   $('barnote').textContent = example ? 'Example numbers are showing. They are never saved to the website file.' : list.length ? `Editing view, shown because this file is open on your own computer. ${plural(total, 'participant')} in ${list.length === 1 ? '1 county' : list.length + ' counties'}.` : 'Editing view, shown because this file is open on your own computer. No participant numbers yet.';
   $('b-example').textContent = example ? 'Hide example numbers' : 'Show example numbers'; $('b-example').setAttribute('aria-pressed', example);
   card(); layout();
@@ -840,7 +842,7 @@ function hover(e) {
   if (e.pointerType !== 'mouse') return;
   const g = e.target.closest('.site'), c = e.target.dataset?.c; if (!g && !c) return hideTip();
   const x = g && site(g.dataset.s); hov.setAttribute('d', c ? byName.get(c).d : '');
-  tip.replaceChildren(h('b', {}, x ? x.name : `${c} County`), x ? offered(x).map(p => words(p.id, x[p.id])).join('\n') : any() ? people(c) : ''); tip.hidden = false;
+  tip.replaceChildren(h('b', {}, x ? x.name : `${c} County`), x ? offered(x).map(p => words(p.id, x[p.id])).join('\n') : people(c).replace(/^n/, 'N')); tip.hidden = false;
   const [mx, my] = local(e), w = tip.offsetWidth, t = tip.offsetHeight;
   tip.style.left = Math.max(6, Math.min(usable - w - 6, mx + 14)) + 'px'; tip.style.top = (my + 18 + t > H ? my - t - 12 : my + 18) + 'px';
 }
